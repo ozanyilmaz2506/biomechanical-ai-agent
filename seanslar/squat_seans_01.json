@@ -1,0 +1,29 @@
+{
+  "sporcu_kodu": "SPORCU-01",
+  "tarih": "2026-12-23",
+  "hareket": "Squat",
+  "kaynak": "YOLOv8-pose + NumPy (simüle açı kaydı)",
+  "tekrarlar": [
+    {
+      "set": 1,
+      "tekrar": 5,
+      "diz_valgus_aci": 6,
+      "govde_egim_aci": 28,
+      "kalca_derinlik_aci": 94
+    },
+    {
+      "set": 2,
+      "tekrar": 4,
+      "diz_valgus_aci": 13,
+      "govde_egim_aci": 32,
+      "kalca_derinlik_aci": 92
+    },
+    {
+      "set": 3,
+      "tekrar": 6,
+      "diz_valgus_aci": 18,
+      "govde_egim_aci": 47,
+      "kalca_derinlik_aci": 112
+    }
+  ]
+}
