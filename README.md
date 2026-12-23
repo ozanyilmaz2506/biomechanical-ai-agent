@@ -1,23 +1,16 @@
-# Biyomekanik Koçluk Sistemi — Agent Ön İnceleme Modülü
+# Biyomekanik Koçluk Sistemi
 
-**Ders:** Yenilikçi Yapay Zeka Uygulamaları (Final Projesi)
+Egzersiz sırasındaki eklem açısı verilerini (YOLOv8-pose çıktısı JSON formatında) okuyup belirlenen güvenli sınırlarla karşılaştıran ve sapmaları raporlayan bir Python scripti.
 
-## Proje Amacı
-OpenCV, YOLOv8-pose ve NumPy tabanlı biyomekanik açı analizi çıktılarının yerel bir **Agent** katmanı tarafından incelenerek form bozukluklarının ve olası sakatlık risklerinin erken tespit edilmesini sağlamak.
+İlk aşamada örnek olarak squat hareketi üzerinde test edildi. Sistem tamamen yerelde çalışıyor, dışarıya veri göndermiyor. Çıktılar sadece antrenör veya kullanıcı için öneri niteliğinde, tıbbi teşhis yerine geçmez.
 
-## Agent Tasarım Şablonu
-- **Kim:** Antrenör / Fizyoterapist / Sporcu
-- **Tetik:** `seanslar/` klasörüne yeni seans kaydı (JSON) eklendiğinde
-- **Veri:** Kişisel (tüm analiz yerelde çalışır, dışarıya veri gönderilmez)
-- **Onay Sınırı:** **Seviye 3 — Yalnızca öneri** (Sistem tıbbi teşhis koymaz; nihai karar antrenörde/uzmandadır.)
-
-## Klasör Yapısı
-- `seanslar/` : YOLOv8-pose + NumPy kaynaklı örnek eklem açısı verileri (`squat_seans_01.json`)
+## Dosyalar
+- `seanslar/` : Örnek seans verileri (JSON)
 - `standartlar.md` : Referans alınan güvenli eklem açısı sınırları
-- `agent.py` : Verileri okuyup standartlarla karşılaştıran ve sapmaları `(!)` ile işaretleyen Python agent kodu
-- `rapor_ciktisi.md` : Agent tarafından otomatik üretilen risk ve koçluk önerisi raporu
+- `agent.py` : Verileri okuyup sınırlarla kıyaslayan ve raporu üreten kod
+- `rapor_ciktisi.md` : Script çalıştıktan sonra oluşan sonuç tablosu
 
-## Nasıl Çalıştırılır?
+## Çalıştırma
 ```bash
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
