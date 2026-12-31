@@ -1,0 +1,2 @@
+# Yalnızca video_isle.py için gerekir. agent.py ek paket istemez.
+ultralytics==8.4.52

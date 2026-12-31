@@ -1,103 +1,78 @@
-import json
-from pathlib import Path
+"""seanslar/ klasöründeki kayıtları standartlar.md ile karşılaştırıp rapor üretir."""
+import argparse
+import sys
 from datetime import datetime
+from pathlib import Path
+
+from biyomekanik import rapor, yorum
+from biyomekanik.analiz import tekrar_analiz_et
+from biyomekanik.seans import SeansHatasi, seans_oku
+from biyomekanik.standartlar import StandartHatasi, hareket_anahtari, standartlari_oku
 
 # Klasör ve dosya yolları
 BASE_DIR = Path(__file__).parent
 SEANSLAR_DIR = BASE_DIR / "seanslar"
+STANDART_DOSYASI = BASE_DIR / "standartlar.md"
 CIKTI_DOSYASI = BASE_DIR / "rapor_ciktisi.md"
 
-# standartlar.md ile uyumlu güvenli açı sınırları
-STANDARTLAR = {
-    "diz_valgus_max": 10,
-    "govde_egim_max": 35,
-    "kalca_derinlik_min": 85,
-    "kalca_derinlik_max": 105,
-}
 
+def agent_calistir(yorum_modeli: str | None = None) -> int:
+    """Raporu üretir. 0: sorunsuz, 1: okunamayan seans var, 2: standartlar hatalı."""
+    try:
+        standartlar = standartlari_oku(STANDART_DOSYASI)
+    except StandartHatasi as hata:
+        print(f"Hata: {hata}. Rapor oluşturulmadı.", file=sys.stderr)
+        return 2
 
-def tekrar_analiz_et(tekrar: dict) -> tuple[str, int, str]:
-    """Tek bir tekrarı biyomekanik standartlarla karşılaştırır."""
-    sapmalar = []
-    oneriler = []
-    risk = 3  # 3 = Uygun / Düşük, 2 = Orta, 1 = Yüksek öncelikli
-
-    valgus = tekrar["diz_valgus_aci"]
-    egim = tekrar["govde_egim_aci"]
-    derinlik = tekrar["kalca_derinlik_aci"]
-
-    if valgus > STANDARTLAR["diz_valgus_max"]:
-        sapmalar.append(f"(!) Diz valgus: {valgus}° (Std: ≤{STANDARTLAR['diz_valgus_max']}°)")
-        oneriler.append("Dizleri dışa itmeye odaklan")
-        risk = min(risk, 1 if valgus >= 15 else 2)
-
-    if egim > STANDARTLAR["govde_egim_max"]:
-        sapmalar.append(f"(!) Gövde eğimi: {egim}° (Std: ≤{STANDARTLAR['govde_egim_max']}°)")
-        oneriler.append("Göğsü dik tut, topuklara eşit bas")
-        risk = min(risk, 1 if egim >= 45 else 2)
-
-    if derinlik < STANDARTLAR["kalca_derinlik_min"] or derinlik > STANDARTLAR["kalca_derinlik_max"]:
-        sapmalar.append(
-            f"(!) Kalça derinliği: {derinlik}° "
-            f"(Std: {STANDARTLAR['kalca_derinlik_min']}°–{STANDARTLAR['kalca_derinlik_max']}°)"
-        )
-        oneriler.append("Ağırlığı düşürüp kontrollü derinlik çalış")
-        risk = min(risk, 2)
-
-    if not sapmalar:
-        return "Uygun", 3, "Form stabil, devam edilebilir"
-
-    return "<br>".join(sapmalar), risk, "; ".join(oneriler)
-
-
-def agent_calistir():
     dosyalar = sorted(SEANSLAR_DIR.glob("*.json"))
     if not dosyalar:
         print("Uyarı: seanslar/ klasöründe JSON dosyası bulunamadı.")
-        return
+        return 0
 
-    satirlar = [
-        "# Biyomekanik Koçluk — Agent Ön İnceleme Raporu",
-        "",
-        f"- **Oluşturulma Tarihi:** {datetime.now().strftime('%Y-%m-%d %H:%M')}",
-        "- **Onay Seviyesi:** Seviye 3 — Yalnızca öneri (nihai karar antrenörde)",
-        "- **Uyarı:** Bu rapor tıbbi teşhis yerine geçmez.",
-        "",
-    ]
-
+    satirlar = rapor.baslik(datetime.now())
+    atlananlar = []
     for dosya in dosyalar:
-        veri = json.loads(dosya.read_text(encoding="utf-8"))
-        satirlar.extend([
-            f"## Seans: {dosya.name} ({veri['sporcu_kodu']} — {veri['hareket']})",
-            f"*Kaynak:* {veri['kaynak']} | *Tarih:* {veri['tarih']}",
-            "",
-            "| Set / Tekrar | Ölçümler | Durum & Risk | Koçluk Önerisi |",
-            "| :--- | :--- | :--- | :--- |",
-        ])
+        try:
+            seans = seans_oku(dosya)
+        except SeansHatasi as hata:
+            print(f"Uyarı: {dosya.name} atlandı: {hata}", file=sys.stderr)
+            atlananlar.append((dosya.name, str(hata)))
+            continue
+        for uyari in seans.uyarilar:
+            print(f"Uyarı: {dosya.name}: {uyari}", file=sys.stderr)
 
-        yuksek_risk = 0
-        for t in veri["tekrarlar"]:
-            durum, risk, oneri = tekrar_analiz_et(t)
-            if risk == 1:
-                yuksek_risk += 1
-            olcum = (
-                f"Valgus: {t['diz_valgus_aci']}° · "
-                f"Eğim: {t['govde_egim_aci']}° · "
-                f"Kalça: {t['kalca_derinlik_aci']}°"
-            )
-            satirlar.append(
-                f"| Set {t['set']}, Tkr {t['tekrar']} | {olcum} | {durum} (Risk: {risk}) | {oneri} |"
-            )
+        sinirlar = standartlar.get(hareket_anahtari(seans.hareket))
+        if sinirlar is None:
+            print(f"Uyarı: {dosya.name}: '{seans.hareket}' için standart yok, değerlendirilmedi", file=sys.stderr)
+            satirlar += rapor.seans_bolumu(seans, None)
+            continue
 
-        satirlar.extend([
-            "",
-            f"**Özet:** Toplam {len(veri['tekrarlar'])} tekrar incelendi, **{yuksek_risk}** adet yüksek öncelikli (Risk: 1) sapma tespit edildi.",
-            "",
-        ])
+        sonuclar = [tekrar_analiz_et(t, sinirlar) for t in seans.tekrarlar]
+        metin = None
+        if yorum_modeli and sonuclar:
+            try:
+                metin = yorum.yorum_uret(seans.hareket, sonuclar, yorum_modeli)
+            except yorum.YorumHatasi as hata:
+                print(f"Uyarı: {dosya.name}: yapay zekâ yorumu eklenmedi: {hata}", file=sys.stderr)
+        satirlar += rapor.seans_bolumu(seans, sonuclar, metin)
 
+    satirlar += rapor.atlanan_bolumu(atlananlar)
     CIKTI_DOSYASI.write_text("\n".join(satirlar), encoding="utf-8")
     print(f"Başarılı! Rapor oluşturuldu: {CIKTI_DOSYASI.name}")
+    return 1 if atlananlar else 0
+
+
+def main() -> int:
+    # Türkçe karakter desteklemeyen konsollarda çökmek yerine '?' yazılır.
+    for akis in (sys.stdout, sys.stderr):
+        akis.reconfigure(errors="replace")
+
+    ayrac = argparse.ArgumentParser(description=__doc__)
+    ayrac.add_argument("--yorum", action="store_true", help="yerel Ollama modeliyle sözel yorum ekle")
+    ayrac.add_argument("--model", default=yorum.VARSAYILAN_MODEL, help="Ollama model adı (varsayılan: %(default)s)")
+    secenek = ayrac.parse_args()
+    return agent_calistir(secenek.model if secenek.yorum else None)
 
 
 if __name__ == "__main__":
-    agent_calistir()
+    sys.exit(main())
